@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tier List Maker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #111;
+    color: #fff;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.4rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    color: #eee;
+  }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .toolbar button {
+    padding: 7px 14px;
+    border-radius: 4px;
+    border: 1px solid #444;
+    background: #222;
+    color: #ddd;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: background 0.18s, transform 0.12s;
+    position: relative;
+  }
+  .toolbar button:hover { background: #333; transform: translateY(-1px); }
+  .toolbar button.danger { color: #e05555; border-color: #e05555; }
+  .toolbar button.danger:hover { background: #3a1111; }
+  .toolbar button.focus-btn { color: #4caf50; border-color: #4caf50; }
+  .toolbar button.focus-btn:hover { background: #0e2b10; }
+
+  /* ── Main layout ── */
+  .main-layout {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  /* ── Tiers ── */
+  .tiers-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tier-row {
+    display: flex;
+    min-height: 90px;
+    border: 1px solid #333;
+  }
+
+  .tier-label {
+    width: 160px;
+    min-width: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 800;
+    font-size: 1rem;
+    padding: 8px;
+    cursor: default;
+    user-select: none;
+    line-height: 1.2;
+  }
+
+  .tier-drop-zone {
+    flex: 1;
+    background: #1a1a1a;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 6px;
+    gap: 6px;
+    min-height: 90px;
+    transition: background 0.15s;
+  }
+  .tier-drop-zone.drag-over { background: #2a2a2a; outline: 2px dashed #555; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 120px;
+    min-width: 120px;
+  }
+
+  .sidebar-header {
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .count-badge {
+    background: #e05555;
+    color: #fff;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .sidebar-pool {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* ── Cards ── */
+  .card {
+    position: relative;
+    width: 100px;
+    flex-shrink: 0;
+    cursor: grab;
+    border-radius: 3px;
+    overflow: visible;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .card:active { cursor: grabbing; }
+  .card:hover { transform: scale(1.06); z-index: 10; }
+
+  .card img {
+    width: 100px;
+    height: 72px;
+    object-fit: cover;
+    display: block;
+    border-radius: 3px 3px 0 0;
+  }
+
+  .card-label {
+    background: #111;
+    text-align: center;
+    font-weight: 800;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    padding: 3px 2px;
+    text-transform: uppercase;
+    border-radius: 0 0 3px 3px;
+  }
+
+  /* ── Tooltip balloon ── */
+  .card::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) scale(0.85);
+    background: #222;
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    border: 1px solid #444;
+    z-index: 100;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%) scale(0.85);
+    border: 6px solid transparent;
+    border-top-color: #444;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 101;
+  }
+  .card:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  .card:hover::before {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+
+  /* In-tier cards are smaller */
+  .tier-drop-zone .card { width: 80px; }
+  .tier-drop-zone .card img { width: 80px; height: 58px; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: #1e1e1e;
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 24px;
+    min-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal h2 { font-size: 1rem; }
+  .modal input, .modal select {
+    padding: 8px; border-radius: 4px; border: 1px solid #444;
+    background: #111; color: #fff; width: 100%; font-size: 0.9rem;
+  }
+  .modal-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal-buttons button {
+    padding: 8px 18px; border-radius: 4px; border: none; cursor: pointer;
+    font-weight: 700; font-size: 0.85rem;
+  }
+  .btn-confirm { background: #4caf50; color: #fff; }
+  .btn-cancel  { background: #333; color: #ccc; }
+
+  /* ── Rules modal ── */
+  .rules-text { font-size: 0.85rem; color: #bbb; line-height: 1.6; }
+
+  /* drag placeholder */
+  .drag-placeholder {
+    width: 80px; height: 58px;
+    border: 2px dashed #555;
+    border-radius: 3px;
+    background: #222;
+  }
+
+  /* Focus mode */
+  body.focus-mode .toolbar,
+  body.focus-mode h1 { opacity: 0.15; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<h1>Tier List Maker</h1>
+
+<div class="toolbar">
+  <button onclick="openAddTierModal()">+ Adicionar Tier</button>
+  <button onclick="openRules()">Regras da tierlist</button>
+  <button onclick="openImageUpload()">Enviar Imagens</button>
+  <button class="danger" onclick="clearAll()">Limpar Tudo</button>
+  <button class="focus-btn" id="focusBtn" onclick="toggleFocus()">▶ Modo Foco</button>
+</div>
+
+<div class="main-layout">
+  <div class="tiers-container" id="tiersContainer"></div>
+  <div class="sidebar">
+    <div class="sidebar-header">
+      Imagens sem tier
+      <span class="count-badge" id="poolCount">0</span>
+    </div>
+    <div class="sidebar-pool" id="sidebarPool"></div>
+  </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="fileInput" multiple accept="image/*" style="display:none" onchange="handleFiles(event)">
+
+<!-- Add Tier Modal -->
+<div class="modal-overlay" id="addTierModal">
+  <div class="modal">
+    <h2>Adicionar novo Tier</h2>
+    <input type="text" id="newTierLabel" placeholder="Nome do tier (ex: S, A, Excelente...)">
+    <div style="display:flex;align-items:center;gap:8px">
+      <label style="font-size:0.85rem">Cor:</label>
+      <input type="color" id="newTierColor" value="#e57373" style="width:50px;height:32px;padding:2px;cursor:pointer">
+    </div>
+    <div class="modal-buttons">
+      <button class="btn-cancel" onclick="closeModal('addTierModal')">Cancelar</button>
+      <button class="btn-confirm" onclick="confirmAddTier()">Adicionar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rules Modal -->
+<div class="modal-overlay" id="rulesModal">
+  <div class="modal">
+    <h2>📋 Regras da Tier List</h2>
+    <p class="rules-text">
+      • Arraste as imagens do painel lateral para os tiers.<br>
+      • Você pode mover itens entre tiers a qualquer momento.<br>
+      • Clique em "+ Adicionar Tier" para criar novos níveis.<br>
+      • "Enviar Imagens" carrega fotos do seu dispositivo.<br>
+      • "Limpar Tudo" remove todos os itens dos tiers.<br>
+      • Passe o mouse sobre um item para ver seu nome.
+    </p>
+    <div class="modal-buttons">
+      <button class="btn-confirm" onclick="closeModal('rulesModal')">Entendido!</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ────────────────────────────────────────────
+   State
+──────────────────────────────────────────── */
+const DEFAULT_TIERS = [
+  { id: 't1', label: 'Sou Mono com Isso',         color: '#c0392b' },
+  { id: 't2', label: 'Sou ruim mas é\njogável',   color: '#c07a2b' },
+  { id: 't3', label: 'Sou ruim e não sei o\nBásico', color: '#a09030' },
+  { id: 't4', label: 'Melhor ficar sem\njogar',   color: '#27ae60' },
+];
+
+const DEMO_CARDS = [];
+
+// Reset storage when version changes
+const DATA_VERSION = 'lol-v2';
+if (localStorage.getItem('tl_version') !== DATA_VERSION) {
+  localStorage.removeItem('tl_tiers');
+  localStorage.removeItem('tl_pool');
+  localStorage.removeItem('tl_items');
+  localStorage.setItem('tl_version', DATA_VERSION);
+}
+
+let tiers = JSON.parse(localStorage.getItem('tl_tiers') || 'null') || DEFAULT_TIERS.map(t=>({...t}));
+let pool  = JSON.parse(localStorage.getItem('tl_pool')  || 'null') || DEMO_CARDS.map(c=>({...c}));
+// tierItems: { tierId: [card, ...] }
+let tierItems = JSON.parse(localStorage.getItem('tl_items') || 'null') || {};
+
+function save() {
+  localStorage.setItem('tl_tiers', JSON.stringify(tiers));
+  localStorage.setItem('tl_pool',  JSON.stringify(pool));
+  localStorage.setItem('tl_items', JSON.stringify(tierItems));
+}
+
+/* ────────────────────────────────────────────
+   Render
+──────────────────────────────────────────── */
+function render() {
+  renderTiers();
+  renderPool();
+  save();
+}
+
+function renderTiers() {
+  const container = document.getElementById('tiersContainer');
+  container.innerHTML = '';
+  tiers.forEach(tier => {
+    const row = document.createElement('div');
+    row.className = 'tier-row';
+
+    const label = document.createElement('div');
+    label.className = 'tier-label';
+    label.style.background = tier.color;
+    label.textContent = tier.label;
+
+    const zone = document.createElement('div');
+    zone.className = 'tier-drop-zone';
+    zone.dataset.tierId = tier.id;
+
+    (tierItems[tier.id] || []).forEach(card => zone.appendChild(makeCard(card)));
+
+    setupDropZone(zone);
+    row.appendChild(label);
+    row.appendChild(zone);
+    container.appendChild(row);
+  });
+}
+
+function renderPool() {
+  const pool_el = document.getElementById('sidebarPool');
+  pool_el.innerHTML = '';
+  pool.forEach(card => pool_el.appendChild(makeCard(card, true)));
+  document.getElementById('poolCount').textContent = pool.length;
+}
+
+function makeCard(card, inPool = false) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.draggable = true;
+  el.dataset.cardId = card.id;
+  el.dataset.tip = card.tip || card.label;
+
+  const img = document.createElement('img');
+  img.src = card.src;
+  img.alt = card.label;
+  img.onerror = () => { img.src = `https://via.placeholder.com/100x72/333/fff?text=${encodeURIComponent(card.label)}`; };
+
+  const lbl = document.createElement('div');
+  lbl.className = 'card-label';
+  lbl.textContent = card.label;
+
+  el.appendChild(img);
+  el.appendChild(lbl);
+
+  el.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('cardId', card.id);
+    e.dataTransfer.setData('fromPool', inPool ? '1' : '0');
+    e.dataTransfer.setData('fromTier', el.parentElement.dataset.tierId || '');
+    el.style.opacity = '0.4';
+  });
+  el.addEventListener('dragend', () => { el.style.opacity = '1'; });
+
+  // Double-click → move back to pool
+  el.addEventListener('dblclick', () => {
+    const tierId = el.parentElement.dataset.tierId;
+    if (tierId) {
+      removeFromTier(card.id, tierId);
+      pool.push(card);
+      render();
+    }
+  });
+
+  return el;
+}
+
+/* ────────────────────────────────────────────
+   Drag & Drop
+──────────────────────────────────────────── */
+function setupDropZone(zone) {
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    zone.classList.add('drag-over');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const cardId   = e.dataTransfer.getData('cardId');
+    const fromPool = e.dataTransfer.getData('fromPool') === '1';
+    const fromTier = e.dataTransfer.getData('fromTier');
+    const toTier   = zone.dataset.tierId;
+
+    let card;
+    if (fromPool) {
+      card = pool.find(c => c.id === cardId);
+      if (!card) return;
+      pool = pool.filter(c => c.id !== cardId);
+    } else {
+      if (!fromTier || fromTier === toTier) return;
+      removeFromTier(cardId, fromTier);
+      // find card in all tiers
+      card = findCard(cardId);
+      if (!card) return;
+    }
+
+    if (!tierItems[toTier]) tierItems[toTier] = [];
+    // avoid duplicates
+    if (!tierItems[toTier].find(c => c.id === cardId)) {
+      tierItems[toTier].push(card);
+    }
+    render();
+  });
+}
+
+// Also allow dropping back to sidebar pool
+const sidebarPool = document.getElementById('sidebarPool');
+sidebarPool.addEventListener('dragover', e => { e.preventDefault(); sidebarPool.style.outline = '2px dashed #555'; });
+sidebarPool.addEventListener('dragleave', () => { sidebarPool.style.outline = ''; });
+sidebarPool.addEventListener('drop', e => {
+  e.preventDefault();
+  sidebarPool.style.outline = '';
+  const cardId   = e.dataTransfer.getData('cardId');
+  const fromPool = e.dataTransfer.getData('fromPool') === '1';
+  const fromTier = e.dataTransfer.getData('fromTier');
+  if (fromPool) return; // already in pool
+  const card = findCard(cardId);
+  if (!card) return;
+  removeFromTier(cardId, fromTier);
+  if (!pool.find(c => c.id === cardId)) pool.push(card);
+  render();
+});
+
+function removeFromTier(cardId, tierId) {
+  if (tierItems[tierId]) {
+    tierItems[tierId] = tierItems[tierId].filter(c => c.id !== cardId);
+  }
+}
+
+function findCard(cardId) {
+  for (const tid in tierItems) {
+    const c = tierItems[tid].find(c => c.id === cardId);
+    if (c) return c;
+  }
+  return pool.find(c => c.id === cardId) || null;
+}
+
+/* ────────────────────────────────────────────
+   Toolbar actions
+──────────────────────────────────────────── */
+function openAddTierModal() { openModal('addTierModal'); }
+
+function confirmAddTier() {
+  const label = document.getElementById('newTierLabel').value.trim();
+  if (!label) { alert('Digite um nome para o tier.'); return; }
+  const color = document.getElementById('newTierColor').value;
+  const id = 'tier_' + Date.now();
+  tiers.push({ id, label, color });
+  closeModal('addTierModal');
+  render();
+}
+
+function clearAll() {
+  if (!confirm('Isso moverá todos os itens de volta para o painel lateral. Continuar?')) return;
+  for (const tid in tierItems) {
+    (tierItems[tid] || []).forEach(c => {
+      if (!pool.find(p => p.id === c.id)) pool.push(c);
+    });
+    tierItems[tid] = [];
+  }
+  render();
+}
+
+function openImageUpload() { document.getElementById('fileInput').click(); }
+
+function handleFiles(event) {
+  const files = Array.from(event.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const id = 'img_' + Date.now() + Math.random();
+      const label = file.name.replace(/\.[^.]+$/, '').toUpperCase().slice(0, 14);
+      pool.push({ id, label, src: e.target.result, tip: label });
+      render();
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+
+function openRules() { openModal('rulesModal'); }
+
+let focusOn = false;
+function toggleFocus() {
+  focusOn = !focusOn;
+  document.body.classList.toggle('focus-mode', focusOn);
+  document.getElementById('focusBtn').textContent = focusOn ? '⏸ Sair do Foco' : '▶ Modo Foco';
+}
+
+/* ────────────────────────────────────────────
+   Modal helpers
+──────────────────────────────────────────── */
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) closeModal(overlay.id);
+  });
+});
+
+/* ────────────────────────────────────────────
+   Init
+──────────────────────────────────────────── */
+render();
+</script>
+</body>
+</html>
